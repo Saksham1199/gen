@@ -107,6 +107,21 @@ stripe listen --forward-to localhost:3000/api/payments/webhook
 ```
 
 - Repo secret scanning: a simple scan script is available at `scripts/scan_secrets.sh` (heuristic grep). Run it and review any matches before committing.
+ - Repo secret scanning: this project runs detect-secrets in CI on every push and pull request (see `.github/workflows/security-check.yml`). When detect-secrets finds potential secrets a `.secrets.baseline` is produced and uploaded as a workflow artifact for review. You can also run a local scan as a quick check:
+
+All secret scanning is handled automatically via GitHub Actions using detect-secrets. Key points:
+
+- CI: detect-secrets runs automatically on every push and pull request via `.github/workflows/security-check.yml`. If detect-secrets finds potential secrets in CI, a `.secrets.baseline` is produced and uploaded as a workflow artifact (name: `detect-secrets-baseline`) so maintainers can review the findings.
+
+- Local (optional): developers can optionally run detect-secrets locally before pushing:
+
+```bash
+pip install detect-secrets
+detect-secrets scan > .secrets.baseline
+detect-secrets audit .secrets.baseline
+```
+
+The previous lightweight grep-based helper (`scripts/scan_secrets.sh`) has been removed in favor of detect-secrets in CI.
 
 
 Developer commands
@@ -148,3 +163,16 @@ Operational notes
 If you'd like, I can also add a sample GitHub Actions workflow that runs migrations, builds, and calls `/api/health` after deployment.
 
 License: MIT
+
+
+FAISS removal
+--------------
+
+FAISS has been fully removed from this repository. Qdrant is the only supported vector database now.
+Legacy FAISS helper scripts and shims were deleted; if you still see any FAISS artifacts locally, run the included helper script to remove and commit them:
+
+```bash
+bash scripts/git_init_and_commit.sh
+# or on Windows PowerShell
+powershell -File .\scripts\git_init_and_commit.ps1
+```

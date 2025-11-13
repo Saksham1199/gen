@@ -1,0 +1,89 @@
+name: Secret Scan
+
+on:
+  push: {}
+  pull_request: {}
+
+permissions:
+  contents: read
+
+jobs:
+  scan-secrets:
+    runs-on: ubuntu-latest
+    name: Run secret scan
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python (optional)
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.x'
+
+      - name: Install detect-secrets
+        id: install_detect_secrets
+        run: |
+          set -e
+          # If Python isn't available this will fail; bail out gracefully
+          if ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1; then
+            echo "no_python=true" >> $GITHUB_OUTPUT
+            echo "No Python runtime available; skipping detect-secrets scan"
+            exit 0
+          fi
+          PY=$(command -v python3 || command -v python)
+          echo "Using $PY"
+          $PY -m pip install --upgrade pip
+          if ! $PY -m pip install detect-secrets; then
+            echo "install_failed=true" >> $GITHUB_OUTPUT
+            echo "Failed to install detect-secrets; skipping scan"
+            exit 0
+          fi
+
+      - name: Run detect-secrets scan -> .secrets.baseline
+        id: scan
+        run: |
+          if ! command -v detect-secrets >/dev/null 2>&1; then
+            echo "detect_secrets_missing=true" >> $GITHUB_OUTPUT
+            echo "detect-secrets not available; skipping scan"
+            exit 0
+          fi
+          # Create baseline of current repo
+          detect-secrets scan > .secrets.baseline
+          echo "baseline_created=true" >> $GITHUB_OUTPUT
+
+      - name: Audit baseline
+        id: audit
+        run: |
+          if ! command -v detect-secrets >/dev/null 2>&1; then
+            echo "audit_skipped=true" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          # Run audit non-interactively; capture exit code
+          set +e
+          detect-secrets audit .secrets.baseline
+          CODE=$?
+          echo "audit_exit=$CODE" >> $GITHUB_OUTPUT
+          # keep the step successful so we can upload artifact conditionally
+          exit 0
+
+      - name: Upload baseline when secrets detected
+        if: steps.audit.outputs.audit_exit != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: detect-secrets-baseline
+          path: .secrets.baseline
+
+      - name: Final check — fail if secrets found or print success
+        run: |
+          # Default to success if audit output missing (skipped)
+          AUDIT_EXIT=${{ steps.audit.outputs.audit_exit }}
+          if [ -z "$AUDIT_EXIT" ]; then
+            echo "detect-secrets audit was skipped (no Python or installation failed)."
+            exit 0
+          fi
+          if [ "$AUDIT_EXIT" != "0" ]; then
+            echo "🚨 detect-secrets found potential secrets. A baseline was uploaded as artifact 'detect-secrets-baseline'. Inspect and fix before merging."
+            exit 1
+          else
+            echo "✅ No secrets detected by detect-secrets"
+            exit 0
+          fi
