@@ -154,6 +154,26 @@ Resolve or approve findings:
 
 Maintainers should resolve or explicitly approve safe findings before re-running CI.
 
+Developer Setup
+---------------
+
+To enable local enforcement of secret scanning with detect-secrets, install and enable the pre-commit hook once per developer machine:
+
+```bash
+# Install pre-commit (Python/pip required)
+pip install pre-commit
+
+# Install the hooks configured in .pre-commit-config.yaml
+pre-commit install
+
+# Optionally run the hooks against all files immediately
+pre-commit run --all-files
+```
+
+Notes:
+- The repository includes a `.pre-commit-config.yaml` that runs the official `detect-secrets` hook (pinned to v1.4.0). The hook will block commits if secrets are detected.
+- Pre-commit will install any required hook dependencies automatically; you don't need to pip-install `detect-secrets` separately for everyday usage, but it can be useful for manual scans.
+
 
 Developer commands
 ------------------

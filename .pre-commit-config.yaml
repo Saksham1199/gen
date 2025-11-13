@@ -1,0 +1,8 @@
+repos:
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.4.0
+    hooks:
+      - id: detect-secrets
+        # Use a baseline file if present; otherwise the hook will scan and fail commits on findings.
+        args: ["--baseline", ".secrets.baseline"]
+        stages: [commit]
