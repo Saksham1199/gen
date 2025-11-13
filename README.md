@@ -123,6 +123,37 @@ detect-secrets audit .secrets.baseline
 
 The previous lightweight grep-based helper (`scripts/scan_secrets.sh`) has been removed in favor of detect-secrets in CI.
 
+Reviewing Secret Scan Artifacts
+-------------------------------
+
+If the CI detect-secrets job fails because potential secrets were found, the workflow uploads the `.secrets.baseline` file as an artifact named `detect-secrets-baseline`. Maintainers can download and review this baseline to triage findings.
+
+How to download the artifact:
+
+- From the GitHub web UI: open the failed workflow run, expand the job, and click on the `Artifacts` section to download `detect-secrets-baseline`.
+- From the CLI (GitHub CLI installed):
+
+```bash
+# list runs for the current branch (example)
+gh run list --branch your-branch-name
+# download the artifact from a specific run (replace RUN_ID and ARTIFACT_ID)
+gh run download RUN_ID --name detect-secrets-baseline
+```
+
+How to audit locally:
+
+```bash
+pip install detect-secrets
+detect-secrets audit .secrets.baseline
+```
+
+Resolve or approve findings:
+
+- If an item is an actual secret, rotate/remove it and push a fix.
+- If the finding is a false positive, maintainers may approve it in the detect-secrets baseline (via `detect-secrets audit`) and re-run CI. Make sure any approved baseline entries are intentional and documented.
+
+Maintainers should resolve or explicitly approve safe findings before re-running CI.
+
 
 Developer commands
 ------------------

@@ -25,26 +25,23 @@ jobs:
           set -e
           # If Python isn't available this will fail; bail out gracefully
           if ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1; then
-            echo "no_python=true" >> $GITHUB_OUTPUT
-            echo "No Python runtime available; skipping detect-secrets scan"
-            exit 0
+            echo "No Python runtime available; detect-secrets installation is required. Failing job."
+            exit 1
           fi
           PY=$(command -v python3 || command -v python)
           echo "Using $PY"
           $PY -m pip install --upgrade pip
           if ! $PY -m pip install detect-secrets; then
-            echo "install_failed=true" >> $GITHUB_OUTPUT
-            echo "Failed to install detect-secrets; skipping scan"
-            exit 0
+            echo "Failed to install detect-secrets; detect-secrets installation is required. Failing job."
+            exit 1
           fi
 
       - name: Run detect-secrets scan -> .secrets.baseline
         id: scan
         run: |
           if ! command -v detect-secrets >/dev/null 2>&1; then
-            echo "detect_secrets_missing=true" >> $GITHUB_OUTPUT
-            echo "detect-secrets not available; skipping scan"
-            exit 0
+            echo "detect-secrets not available after install; failing job."
+            exit 1
           fi
           # Create baseline of current repo
           detect-secrets scan > .secrets.baseline
@@ -74,11 +71,10 @@ jobs:
 
       - name: Final check — fail if secrets found or print success
         run: |
-          # Default to success if audit output missing (skipped)
           AUDIT_EXIT=${{ steps.audit.outputs.audit_exit }}
           if [ -z "$AUDIT_EXIT" ]; then
-            echo "detect-secrets audit was skipped (no Python or installation failed)."
-            exit 0
+            echo "detect-secrets audit did not run or returned no status. Failing job to ensure secrets scanning runs."
+            exit 1
           fi
           if [ "$AUDIT_EXIT" != "0" ]; then
             echo "🚨 detect-secrets found potential secrets. A baseline was uploaded as artifact 'detect-secrets-baseline'. Inspect and fix before merging."
